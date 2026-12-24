@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A ROS 2 Jazzy differential-drive robot project: custom kinematics, wheel odometry, and experimental validation in Gazebo Harmonic.">
+  <title>Differential Drive Robot | kodokage</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="#top"><span class="brand-icon" aria-hidden="true"><i></i><i></i></span> <span>kodokage<small>Robotics engineering</small></span></a>
+      <nav aria-label="Main navigation">
+        <a href="#design">Design</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#run">Run project</a>
+      </nav>
+      <a class="repo-link" href="https://github.com/kodokage/diff_drive_robot">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero container" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow">Mobile robotics / ROS 2</p>
+        <h1>Differential<br>drive robot<span>.</span></h1>
+        <p class="lede">Building motion control and real-time wheel odometry from first principles, then testing the mathematical model against simulated physical motion.</p>
+        <div class="actions"><a class="button primary" href="https://github.com/kodokage/diff_drive_robot">View source code <span aria-hidden="true">↗</span></a><a class="button secondary" href="#results">Explore results <span aria-hidden="true">↓</span></a></div>
+        <div class="tech" aria-label="Technologies"><span>ROS 2 Jazzy</span><span>Gazebo Harmonic</span><span>Python</span><span>URDF</span></div>
+      </div>
+      <figure class="hero-figure">
+        <a href="assets/images/robot_rviz.webp"><img src="assets/images/robot_rviz.webp" alt="Blue differential drive robot in RViz with two drive wheels, a caster and coloured coordinate axes" width="1203" height="852"></a>
+        <figcaption><span><b>Robot model</b> · RViz2</span><span>Actual project screenshot</span></figcaption>
+      </figure>
+      <div class="metrics">
+        <div><strong>0.10 <small>m</small></strong><span>Wheel radius</span></div>
+        <div><strong>0.40 <small>m</small></strong><span>Wheel separation</span></div>
+        <div><strong>5</strong><span>Validation experiments</span></div>
+        <div><strong>50 <small>m</small></strong><span>Commanded drift-test path</span></div>
+      </div>
+    </section>
+    <section class="section container" id="design">
+      <div class="section-heading"><p class="eyebrow">01 / Robot design</p><h2>From URDF to a physical simulation.</h2><p>The robot uses two independently driven continuous wheel joints and a passive spherical caster. Its geometry, collision shapes, mass and inertia are defined in URDF; Gazebo simulates contact and motion.</p></div>
+      <div class="design-grid">
+        <figure class="panel image-panel"><a href="assets/images/robot_gazebo.webp"><img loading="lazy" src="assets/images/robot_gazebo.webp" alt="The blue robot on a ground plane in Gazebo Harmonic" width="1008" height="849"></a><figcaption><b>Gazebo Harmonic</b><span>Physics simulation and ground-truth reference. The screenshot shows the robot in the world.</span></figcaption></figure>
+        <div class="panel specs">
+          <h3>Physical model</h3>
+          <dl><div><dt>Chassis</dt><dd>0.50 × 0.30 × 0.10 m</dd></div><div><dt>Wheel radius</dt><dd>0.10 m</dd></div><div><dt>Track width</dt><dd>0.40 m</dd></div><div><dt>Wheel thickness</dt><dd>0.05 m</dd></div><div><dt>Caster radius</dt><dd>0.04 m</dd></div><div><dt>Nominal mass</dt><dd>6.10 kg</dd></div></dl>
+          <p>The <code>base_link</code> frame is located at the midpoint of the drive axle. Both wheel joints have a positive Y-axis of rotation, so positive wheel speeds produce forward motion.</p>
+          <a class="text-link" href="https://github.com/kodokage/diff_drive_robot/tree/HEAD/src/diff_drive_description">Robot description package ↗</a>
+        </div>
+      </div>
+    </section>
+    <section class="section container" id="architecture">
+      <div class="section-heading"><p class="eyebrow">02 / Software architecture</p><h2>Command velocity. Measure motion. Estimate pose.</h2><p>Custom Python ROS 2 nodes implement the kinematics and odometry; ros2_control connects the software to Gazebo's simulated wheel joints.</p></div>
+      <div class="panel architecture">
+        <div class="flow" aria-label="Robot command and feedback architecture">
+          <div class="flow-box"><small>Desired robot motion</small><strong>/cmd_vel</strong><span>Twist · v, ω</span></div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="flow-box custom"><small>Custom Python</small><strong>Inverse kinematics</strong><span>left &amp; right wheel commands</span></div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><small>ros2_control</small><strong>Wheel controller</strong><span>Gazebo robot</span></div>
+        </div>
+        <div class="feedback"><span>↓</span><code>/joint_states</code> <span>measured wheel position &amp; velocity</span></div>
+        <div class="branches">
+          <div class="branch"><div class="flow-box custom"><small>Custom Python</small><strong>Forward kinematics</strong><span>Robot velocity estimate</span></div><div class="down" aria-hidden="true">↓</div><div class="flow-box output"><strong>/estimated_velocity</strong><span>Twist · v, ω</span></div></div>
+          <div class="branch"><div class="flow-box custom"><small>Custom Python</small><strong>Wheel odometry</strong><span>Integrate wheel displacement</span></div><div class="down" aria-hidden="true">↓</div><div class="flow-box output"><strong>/odom &amp; /tf</strong><span>Estimated pose · odom → base_link</span></div></div>
+        </div>
+      </div>
+      <div class="methods">
+        <article class="panel method"><h3>Inverse kinematics</h3><code class="formula">ω<sub>L</sub> = (v − ΩL/2) / r<br>ω<sub>R</sub> = (v + ΩL/2) / r</code><p>Converts target linear and angular velocity into individual wheel commands.</p></article>
+        <article class="panel method"><h3>Forward kinematics</h3><code class="formula">v = r(ω<sub>R</sub> + ω<sub>L</sub>) / 2<br>Ω = r(ω<sub>R</sub> − ω<sub>L</sub>) / L</code><p>Uses measured wheel velocities, rather than commands, to estimate robot speed.</p></article>
+        <article class="panel method"><h3>Wheel odometry</h3><code class="formula">Δs = (Δs<sub>R</sub> + Δs<sub>L</sub>) / 2<br>Δθ = (Δs<sub>R</sub> − Δs<sub>L</sub>) / L</code><p>Integrates measured wheel position increments with midpoint integration to publish pose and TF in real time.</p></article>
+      </div>
+      <div class="design-grid visual-grid">
+        <figure class="panel image-panel"><a href="assets/images/ros2_tf_tree.webp"><img loading="lazy" src="assets/images/ros2_tf_tree.webp" alt="ROS 2 view_frames diagram linking odom to base_link, left and right wheel links and caster link" width="1202" height="709"></a><figcaption><b>TF2 coordinate frames</b><span>Odometry supplies odom → base_link; robot_state_publisher supplies link transforms.</span></figcaption></figure>
+        <figure class="panel image-panel"><a href="assets/images/robot_rviz_odometry.webp"><img loading="lazy" src="assets/images/robot_rviz_odometry.webp" alt="RViz with odom as fixed frame and red odometry pose arrows showing motion history" width="1204" height="851"></a><figcaption><b>Real-time odometry in RViz</b><span>Pose history from /odom is displayed as red arrows.</span></figcaption></figure>
+      </div>
+    </section>
+    <section class="section container" id="results">
+      <div class="section-heading"><p class="eyebrow">03 / Experimental validation</p><h2>How closely does wheel odometry match reality?</h2><p>Five experiments compare mathematical predictions and wheel estimates with Gazebo ground truth. Straight-line accuracy was high, but the rotational model and long-term pose estimates showed significant error.</p></div>
+      <div class="panel results-table">
+        <table><caption>Measured errors from individual motion and trajectory tests</caption><thead><tr><th>Experiment</th><th>Position / displacement</th><th>Heading error</th></tr></thead><tbody>
+          <tr><td><b>Straight line</b><small>Distance estimate vs. endpoint displacement</small></td><td>9.2 mm</td><td>0.45°</td></tr>
+          <tr><td><b>Rotation in place</b><small>Near-zero translation</small></td><td>≈ 1 mm</td><td>18.11°</td></tr>
+          <tr><td><b>Circular motion</b><small>Endpoint displacement difference</small></td><td>4.37 cm</td><td>15.51°</td></tr>
+          <tr><td><b>Rectangular trajectory</b><small>Final position estimation error</small></td><td>32.31 cm</td><td>10.21°</td></tr>
+          <tr class="highlight"><td><b>Five consecutive rectangles</b><small>Final position estimation error</small></td><td>2.3045 m</td><td>77.41°</td></tr>
+        </tbody></table>
+      </div>
+      <div class="section-heading drift-heading"><h3>Odometry drift across five laps</h3><p>Each open-loop lap commands a 3 × 2 m rectangle. The robot follows timed velocity commands; no map or goal-position controller is used.</p></div>
+      <div class="charts">
+        <div class="panel chart">
+          <h4>Position estimation error</h4><p>Distance between estimated and ground-truth endpoints (m)</p>
+          <div class="bars" aria-label="Position error by lap: 0.323, 0.739, 1.276, 1.794, 2.3045 metres">
+            <div><span>10 m</span><i style="--w:13.45%"></i><b>0.323</b></div><div><span>20 m</span><i style="--w:30.81%"></i><b>0.739</b></div><div><span>30 m</span><i style="--w:53.16%"></i><b>1.276</b></div><div><span>40 m</span><i style="--w:74.75%"></i><b>1.794</b></div><div class="last"><span>50 m</span><i style="--w:96.02%"></i><b>2.305</b></div>
+          </div><div class="chart-axis"><span>0 m</span><span>2.4 m</span></div>
+        </div>
+        <div class="panel chart heading-chart">
+          <h4>Heading estimation error</h4><p>Absolute wrapped heading difference (degrees)</p>
+          <div class="bars" aria-label="Heading error by lap: 10.21, 23.67, 40.16, 58.87, 77.41 degrees">
+            <div><span>10 m</span><i style="--w:12.76%"></i><b>10.21°</b></div><div><span>20 m</span><i style="--w:29.59%"></i><b>23.67°</b></div><div><span>30 m</span><i style="--w:50.20%"></i><b>40.16°</b></div><div><span>40 m</span><i style="--w:73.59%"></i><b>58.87°</b></div><div class="last"><span>50 m</span><i style="--w:96.76%"></i><b>77.41°</b></div>
+          </div><div class="chart-axis"><span>0°</span><span>80°</span></div>
+        </div>
+      </div>
+      <div class="panel insight">
+        <p class="eyebrow">Key finding</p><h3>The wheels reported 50.025 m of travel. The final pose estimate was still wrong by 2.30 m.</h3>
+        <div class="comparison"><div><small>Estimated distance from origin</small><strong>0.155 m</strong><span>Wheel odometry</span></div><div><small>Actual distance from origin</small><strong>2.175 m</strong><span>Gazebo ground truth</span></div></div>
+        <p>Accurate wheel motion does not guarantee accurate robot pose. Wheel slip, caster friction and contact dynamics are possible contributors; the experiments did not isolate a physical cause. A preliminary effective wheel separation of about 0.351 m fit the isolated turns but did not generalise to the rectangular test, so the nominal 0.4 m was retained.</p>
+      </div>
+    </section>
+    <section class="section container" id="run">
+      <div class="section-heading"><p class="eyebrow">04 / Reproduce the project</p><h2>Run the robot.</h2><p>ROS 2 Jazzy on Ubuntu 24.04, with Gazebo Harmonic and the ros2_control integration installed. The repository README contains full setup and command reference.</p></div>
+      <div class="run-grid">
+        <div class="panel command-card"><div class="command-title"><h3>Build &amp; source</h3><button type="button" data-copy="build">Copy</button></div><pre id="build"><code>source /opt/ros/jazzy/setup.bash
+colcon build --symlink-install
+source install/setup.bash</code></pre><p>Run from the workspace root. Source the ROS and workspace environments in each terminal.</p></div>
+        <div class="panel command-card"><div class="command-title"><h3>Launch Gazebo</h3><button type="button" data-copy="launch">Copy</button></div><pre id="launch"><code>ros2 launch diff_drive_description simulation.launch.py</code></pre><p>Starts Gazebo, robot state publisher, clock bridge and controller spawners.</p></div>
+        <div class="panel command-card"><div class="command-title"><h3>Kinematics &amp; odometry</h3><button type="button" data-copy="nodes">Copy</button></div><pre id="nodes"><code># Run in separate terminals
+ros2 run diff_drive_control differential_drive_kinematics
+ros2 run diff_drive_control wheel_odometry --ros-args -p use_sim_time:=true</code></pre><p>Converts /cmd_vel and continuously publishes wheel-based pose.</p></div>
+        <div class="panel command-card"><div class="command-title"><h3>Send a velocity command</h3><button type="button" data-copy="motion">Copy</button></div><pre id="motion"><code>ros2 topic pub --once /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.5}, angular: {z: 0.5}}"</code></pre><p>Stop with an explicit zero velocity command. The current controller has no command timeout.</p></div>
+      </div>
+      <div class="run-actions"><a class="button primary" href="https://github.com/kodokage/diff_drive_robot">Open repository ↗</a><a class="button secondary" href="https://github.com/kodokage/diff_drive_robot#readme">Read the README ↗</a></div>
+      <p class="scope"><b>Project scope:</b> custom kinematics, velocity control, real-time wheel pose estimation and validation in simulation. Map localisation, goal-position control, path planning and obstacle avoidance are not implemented. The current URDF may contain a machine-specific controller YAML path; check the README before launching.</p>
+    </section>
+  </main>
+  <footer class="container"><span>kodokage · Robotics engineering project</span><a href="#top">Back to top ↑</a></footer>
+  <script src="script.js"></script>
+</body>
+</html>
