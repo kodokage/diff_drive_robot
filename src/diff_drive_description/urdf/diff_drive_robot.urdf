@@ -1,0 +1,202 @@
+<?xml version="1.0"?>
+
+<robot name="diff_drive_robot">
+
+	<link name="base_link">
+		<visual>
+			<origin xyz="0 0 0.05" rpy="0 0 0"/>
+			<geometry>
+				<box size="0.5 0.3 0.1"/>
+			</geometry>
+			<material name="blue">
+				<color rgba="0.0 0.3 0.8 1.0" />
+			</material>
+		</visual>
+
+		<collision>
+			<origin xyz="0 0 0.05" rpy="0 0 0"/>
+			<geometry>
+				<box size="0.5 0.3 0.1" />
+			</geometry>
+		</collision>
+
+		<inertial>
+		    <origin xyz="0 0 0.05" rpy="0 0 0"/>
+		    <mass value="5.0"/>
+		    <inertia
+		        ixx="0.041667"
+		        ixy="0.0"
+		        ixz="0.0"
+		        iyy="0.108333"
+		        iyz="0.0"
+		        izz="0.141667"/>
+		</inertial>
+		
+	</link>
+
+	<link name="left_wheel_link">
+		<visual>
+			<origin xyz="0 0 0" rpy="1.57079632679 0 0"/>
+			
+			<geometry>
+				<cylinder radius="0.1" length="0.05" />
+			</geometry>
+			<material name="black">
+				<color rgba="0.1 0.1 0.1 1.0"/>
+			</material>
+		</visual>
+
+		<collision>
+			<origin xyz="0 0 0"  rpy="1.57079632679 0 0"/>
+			<geometry>
+				<cylinder radius="0.1" length="0.05"/>
+			</geometry>
+		</collision>
+
+		<inertial>
+		    <origin xyz="0 0 0" rpy="0 0 0"/>
+		    <mass value="0.5"/>
+		    <inertia
+		        ixx="0.00135417"
+		        ixy="0.0"
+		        ixz="0.0"
+		        iyy="0.0025"
+		        iyz="0.0"
+		        izz="0.00135417"/>
+		</inertial>
+		
+	</link>
+
+	
+
+	<joint name="left_wheel_joint" type="continuous">
+		<parent link="base_link"/>
+		<child link="left_wheel_link"/>
+		<origin xyz="0 0.2 0" rpy="0 0 0"/>
+		<axis xyz ="0 1 0 "/>
+	</joint>
+
+
+	
+
+	<link name="right_wheel_link">
+	    <visual>
+	        <origin xyz="0 0 0" rpy="1.57079632679 0 0"/>
+	        <geometry>
+	            <cylinder radius="0.1" length="0.05"/>
+	        </geometry>
+	        <material name="black"/>
+	    </visual>
+
+	    <collision>
+	    		<origin xyz="0 0 0"  rpy="1.57079632679 0 0"/>
+	    		<geometry>
+	    			<cylinder radius="0.1" length="0.05"/>
+	    		</geometry>
+	   	</collision>
+
+	   	<inertial>
+	   	    <origin xyz="0 0 0" rpy="0 0 0"/>
+	   	    <mass value="0.5"/>
+	   	    <inertia
+	   	        ixx="0.00135417"
+	   	        ixy="0.0"
+	   	        ixz="0.0"
+	   	        iyy="0.0025"
+	   	        iyz="0.0"
+	   	        izz="0.00135417"/>
+	   	</inertial>
+
+	</link>
+
+
+
+	<joint name="right_wheel_joint" type="continuous">
+	    <parent link="base_link"/>
+	    <child link="right_wheel_link"/>
+	    <origin xyz="0 -0.2 0" rpy="0 0 0"/>
+	    <axis xyz="0 1 0"/>
+	</joint>
+
+	<link name="caster_link">
+	    <visual>
+	        <origin xyz="0 0 0" rpy="0 0 0"/>
+	        <geometry>
+	            <sphere radius="0.04"/>
+	        </geometry>
+	        <material name="grey">
+	            <color rgba="0.5 0.5 0.5 1.0"/>
+	        </material>
+	    </visual>
+
+
+	    <collision>
+	        <origin xyz="0 0 0" rpy="0 0 0"/>
+	        <geometry>
+	            <sphere radius="0.04"/>
+	        </geometry>
+	    </collision>
+
+
+	    <inertial>
+	        <origin xyz="0 0 0" rpy="0 0 0"/>
+	        <mass value="0.1"/>
+	        <inertia
+	            ixx="0.000064"
+	            ixy="0.0"
+	            ixz="0.0"
+	            iyy="0.000064"
+	            iyz="0.0"
+	            izz="0.000064"/>
+	    </inertial>
+
+	    <visual>
+	        <origin xyz="0 0 0.05" rpy="0 0 0"/>
+	        <geometry>
+	            <cylinder radius="0.015" length="0.04"/>
+	        </geometry>
+	        <material name="grey">
+	            <color rgba="0.5 0.5 0.5 1.0"/>
+	        </material>
+	    </visual>
+	    
+	</link>
+
+	<joint name="caster_joint" type="fixed">
+	    <parent link="base_link"/>
+	    <child link="caster_link"/>
+	    <origin xyz="-0.2 0 -0.06" rpy="0 0 0"/>
+	</joint>
+
+	<ros2_control name="GazeboSystem" type="system">
+
+    <hardware>
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+
+    <joint name="left_wheel_joint">
+        <command_interface name="velocity"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+    </joint>
+
+    <joint name="right_wheel_joint">
+        <command_interface name="velocity"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+    </joint>
+
+</ros2_control>
+
+	<gazebo>
+    <plugin
+        filename="libgz_ros2_control-system.so"
+        name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+
+        <!-- <parameters>$(find diff_drive_description)/config/controllers.yaml</parameters> -->
+		<parameters>/home/afini/Documents/diff_drive_ws/src/diff_drive_description/config/controllers.yaml</parameters>
+    </plugin>
+</gazebo>
+
+	
+</robot>

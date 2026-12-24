@@ -1,0 +1,15 @@
+# ROS 2 build directories
+/build/
+/install/
+/log/
+
+# VS Code
+.vscode/
+**/.vscode/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS files
+.DS_Store
